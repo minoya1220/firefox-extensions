@@ -1,0 +1,75 @@
+/* Firefox's own panel rows and switch (version 162), with YouTube's red.
+   An extension cannot use Firefox's colours by name, so they are copied. */
+:root {
+  color-scheme: light dark;
+  --back: light-dark(#ffffff, #171519);
+  --text: light-dark(#15141a, #f3f3f5);
+  --quiet: color-mix(in srgb, var(--text) 69%, transparent);
+  --rule: color-mix(in srgb, var(--text) 25%, transparent);
+  --edge: light-dark(#817f84, #66646a);
+  --edge-hover: light-dark(#67666a, #949297);
+  --tint: light-dark(rgba(217, 26, 42, 0.07), rgba(217, 26, 42, 0.2));
+  --on: #d91a2a;
+  --on-hover: light-dark(#ac0f1e, #f32533);
+  --knob: #ffffff;
+  --off-fill: transparent;
+  --dimmed: 0.5;
+}
+html, body { background: var(--back); }
+/* Firefox draws the frame: no border, radius or shadow here. */
+body { width: 276px; margin: 0; padding: 8px 0; font: menu; line-height: 16px; color: var(--text); }
+
+.row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  box-sizing: border-box; width: 260px; min-height: 32px; margin: 0 8px; padding: 8px;
+  border: 0; border-radius: 16px; background: none; color: inherit; font: inherit;
+  text-align: left; white-space: nowrap;
+}
+.sub { padding-left: 24px; }
+.row:has(:disabled) > span:first-child { opacity: var(--dimmed); }
+h2 { margin: 0 8px; padding: 4px 8px; font-size: 0.85em; font-weight: 400; line-height: 16px; color: var(--quiet); }
+/* A border, since high contrast removes backgrounds. */
+.line { margin: 4px 8px; border-top: 1px solid var(--rule); }
+
+input {
+  appearance: none; position: relative; flex: none; box-sizing: border-box;
+  width: 32px; height: 16px; margin: 0; border: 1px solid var(--edge); border-radius: 8px;
+  background: var(--off-fill) border-box;
+}
+input::before {
+  content: ""; position: absolute; top: 1px; left: 1px; width: 12px; height: 12px;
+  border-radius: 50%; background: var(--edge);
+}
+input:enabled:hover { border-color: var(--edge-hover); background-color: var(--tint); }
+input:enabled:hover::before { background: var(--edge-hover); }
+input:checked { border-color: transparent; background-color: var(--on); }
+input:checked:enabled:hover { border-color: transparent; background-color: var(--on-hover); }
+input:checked::before, input:checked:enabled:hover::before { translate: 16px; background: var(--knob); }
+input:disabled { opacity: var(--dimmed); }
+/* Grey, because half red would be pink. */
+input:checked:disabled { background-color: var(--edge); }
+
+kbd { font: inherit; color: var(--quiet); }
+button:hover { background: var(--tint); }
+button:hover kbd { color: inherit; }
+
+input:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
+button:focus-visible { outline: 2px solid var(--on); outline-offset: -2px; }
+
+/* .ready comes after the stored values, so that opening the popup moves nothing. */
+@media (prefers-reduced-motion: no-preference) {
+  .ready input::before { transition: translate 0.1s; }
+}
+
+@media (forced-colors: active) {
+  :root {
+    --back: Canvas; --text: CanvasText; --quiet: CanvasText; --rule: CanvasText;
+    --edge: ButtonText; --edge-hover: ButtonText; --tint: transparent;
+    --on: Highlight; --on-hover: Highlight; --knob: HighlightText; --off-fill: Canvas;
+    --dimmed: 1;
+  }
+  /* The fill is a background, which would otherwise be removed. */
+  input { forced-color-adjust: none; }
+  input:disabled { --edge: GrayText; --knob: Canvas; }
+  .row:has(:disabled) { color: GrayText; }
+}

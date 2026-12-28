@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>YouTube Tranquil</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <label class="row"><span>Original audio</span><input type="checkbox" role="switch" id="audio" aria-label="Original audio"></label>
+  <div class="line"></div>
+  <h2>Hide</h2>
+  <label class="row"><span>Thumbnails</span><input type="checkbox" role="switch" id="thumbnails" aria-label="Hide thumbnails"></label>
+  <label class="row"><span>Search chapters</span><input type="checkbox" role="switch" id="chapters" aria-label="Hide search chapters"></label>
+  <label class="row"><span>Home feed</span><input type="checkbox" role="switch" id="home" aria-label="Hide home feed"></label>
+  <label class="row"><span>Related videos</span><input type="checkbox" role="switch" id="related" aria-label="Hide related videos"></label>
+  <label class="row"><span>End screen</span><input type="checkbox" role="switch" id="endscreen" aria-label="Hide end screen"></label>
+  <label class="row"><span>Shorts</span><input type="checkbox" role="switch" id="shorts" aria-label="Hide Shorts"></label>
+  <label class="row"><span>Comments</span><input type="checkbox" role="switch" id="comments" aria-label="Hide comments"></label>
+  <div class="line"></div>
+  <h2>Transcript</h2>
+  <label class="row"><span>Copy button</span><input type="checkbox" role="switch" id="transcript" aria-label="Copy button"></label>
+  <label class="row sub"><span>Button text</span><input type="checkbox" role="switch" id="buttonText" aria-label="Button text"></label>
+  <label class="row sub"><span>Include timestamps</span><input type="checkbox" role="switch" id="timestamps" aria-label="Include timestamps"></label>
+  <button type="button" class="row" id="shortcuts"><span>Change shortcut…</span> <kbd id="shortcut"></kbd></button>
+  <script src="logic.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

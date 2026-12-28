@@ -1,0 +1,244 @@
+<!doctype html>
+<!-- Every state of the popup, the transcript button and the icons, on one page.
+     It runs the extension's own files with a stand-in for Firefox and YouTube.
+     Not part of the extension. From the top folder of the repository:
+       python3 -m http.server 8765 -b 127.0.0.1
+     then open http://127.0.0.1:8765/test/look.html
+     The page title becomes "Look: drawn" when everything is in place. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Look</title>
+  <style>
+    body { margin: 0; font: 13px/18px system-ui, sans-serif; }
+    section { padding: 24px; background: #ececef; color: #1d1d1f; }
+    section.dark { background: #2b2b2f; color: #f3f3f5; }
+    h2 { margin: 0 0 16px; font-size: 17px; }
+    .set { display: flex; flex-wrap: wrap; gap: 24px; margin-bottom: 32px; }
+    figure { margin: 0; }
+    figcaption { margin-bottom: 8px; }
+    iframe { display: block; border: 0; }
+    .popup iframe { width: 276px; height: 466px; border-radius: 24px; box-shadow: 0 0 0 1px rgba(128, 128, 128, 0.5); }
+    .button iframe { width: 520px; height: 130px; }
+    .button iframe.tall { height: 150px; }
+    .icons { align-items: center; padding: 16px; border-radius: 8px; background: #f9f9fb; }
+    .dark .icons { background: #2b2a33; }
+  </style>
+</head>
+<body>
+<script type="module">
+const load = async (name) => (await fetch(`../youtube-tranquil/${name}`)).text();
+const [html, css, popup, logic, site, content] = await Promise.all(
+  ["popup.html", "popup.css", "popup.js", "logic.js", "site.js", "content.js"].map(load),
+);
+
+const script = (text) => `<script>${text}<\/script>`;
+// Lets a class stand for the pointer and for keyboard focus.
+const forced = (text) =>
+  text.replaceAll(":hover", ":is(:hover, .hover)").replaceAll(":focus-visible", ":is(:focus-visible, .focus)");
+
+const some = { thumbnails: true, related: true, endscreen: true, shorts: true };
+const POPUPS = [
+  { name: "Defaults" },
+  { name: "In use", settings: some },
+  { name: "Thumbnails and copy button off", settings: { ...some, thumbnails: false, transcript: false } },
+  {
+    name: "Disabled but on",
+    settings: { ...some, thumbnails: false, transcript: false, buttonText: true, timestamps: true },
+  },
+  {
+    name: "Hover: audio, home feed, shortcut", settings: some,
+    classes: { audio: "hover", home: "hover", shortcuts: "hover" },
+  },
+  {
+    name: "Focus: audio, home feed, shortcut", settings: some,
+    classes: { audio: "focus", home: "focus", shortcuts: "focus" },
+  },
+  { name: "Windows and Linux", settings: some, os: "win" },
+  { name: "No shortcut", settings: some, shortcut: "" },
+  { name: "High contrast rules, usual colours", settings: { ...some, transcript: false, timestamps: true }, contrast: true },
+];
+
+function popupPage({ settings = {}, os = "mac", shortcut = "Alt+Shift+T", contrast }, mode) {
+  let style = forced(css).replace("color-scheme: light dark", `color-scheme: ${mode}`);
+  if (contrast) style = style.replace("(forced-colors: active)", "all");
+  const stub = `globalThis.browser = {
+    storage: { local: { get: async (d) => ({ ...d, ...${JSON.stringify(settings)} }), set() {} } },
+    commands: { getAll: async () => [{ name: "copy-transcript", shortcut: "${shortcut}" }], openShortcutSettings() {} },
+    runtime: { getPlatformInfo: async () => ({ os: "${os}" }) },
+  };`;
+  return html
+    .replace(/<link [^>]*>/, () => `<style>${style}</style>`)
+    .replace('<script src="logic.js"><\/script>', () => script(stub) + script(logic))
+    .replace('<script src="popup.js"><\/script>', () => script(popup));
+}
+
+const S = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+// A button built as YouTube builds its own.
+const NEXT = "ytSpecButtonShapeNext";
+const round = (shape) => `<span class="near"><button class="${NEXT}Host ${NEXT}Tonal ${NEXT}SizeM ${NEXT}IconButton" title="Theirs">
+  <yt-light-shape class="contribYtLightShapeHost"></yt-light-shape>
+  <div class="${NEXT}Icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24">${shape}</svg></div>
+  <yt-touch-feedback-shape aria-hidden="true"><div class="ytSpecTouchFeedbackShapeStroke"></div><div class="ytSpecTouchFeedbackShapeFill"></div></yt-touch-feedback-shape>
+</button></span>`;
+const SHARE = round(`<path ${S} d="M13.300 3.400L22 12l-8.700 8.600V16.300C8.400 16.300 5 17.400 2 20.600 2.500 14 6.200 8.600 13.300 7.700z"/>`);
+const SAVE = round(`<path ${S} d="M4 4.200A1.200 1.200 0 0 1 5.200 3h13.600A1.200 1.200 0 0 1 20 4.200V21l-8-4.100L4 21z"/>`);
+const DOTS = round('<g fill="currentColor"><circle cx="5.750" cy="12" r="1.750"/><circle cx="12" cy="12" r="1.750"/><circle cx="18.250" cy="12" r="1.750"/></g>');
+
+// What each picture does once the button is there.
+const BUTTONS = [
+  { name: "Rest", act: "" },
+  { name: "Hover", act: 'button.classList.add("hover"); button.dispatchEvent(new Event("pointerenter"));', label: "below" },
+  {
+    name: "Hover, too little room below", label: "above",
+    act: 'button.classList.add("hover"); button.dispatchEvent(new Event("pointerenter"));',
+  },
+  {
+    name: "Focus, as is the one beside it", label: "below",
+    act: `button.classList.add("focus"); button.matches = () => true; button.dispatchEvent(new Event("focus"));
+      const beside = document.querySelectorAll(".near button")[1];
+      beside.classList.add("focus", "ytSpecButtonShapeNextFocused");
+      beside.querySelector("yt-light-shape")?.remove();`,
+  },
+  {
+    name: "Pressed, as is the last one",
+    act: `button.classList.add("hover"); button.dispatchEvent(new PointerEvent("pointerdown"));
+      const last = [...document.querySelectorAll(".near button")].at(-1);
+      last.classList.add("hover"); last.querySelector("yt-touch-feedback-shape").classList.add("ytSpecTouchFeedbackShapeDown");`,
+  },
+  { name: "Working", act: "copy = () => new Promise(() => {}); button.click();" },
+  { name: "Copied", act: "button.click();" },
+  { name: "Copied, by shortcut", act: "byShortcut();", tall: true },
+  { name: "Failed", act: 'yttSite.readSegments = () => [{ time: "0:01", text: "" }]; button.click();', tall: true },
+];
+
+// lit: whether YouTube draws its light on this visit.
+// label: where the labels go; the one on the dots has YouTube's own values.
+function buttonPage({ act, label }, mode, buttonText, lit) {
+  const near = (shape) => (lit ? shape : shape.replace(/<yt-light-shape.*?<\/yt-light-shape>/, ""));
+  const more = label && !buttonText ? `<b class="${label}">More</b>` : "";
+  return `<!doctype html><html lang="en" ${mode === "dark" ? "dark" : ""}><style>
+    :root { color-scheme: ${mode}; }
+    body { margin: 0; padding: ${label === "above" ? 66 : 16}px 16px 0; font-family: Roboto, Arial, sans-serif;
+      background: ${mode === "dark" ? "#0f0f0f" : "#fff"}; color: ${mode === "dark" ? "#f1f1f1" : "#0f0f0f"}; }
+    #actions, #top-level-buttons-computed { display: flex; }
+    .near { position: relative; margin-left: 8px; }
+    /* A stand-in for YouTube's own rules, close to them. The extension has none of this. */
+    .${NEXT}Host { position: relative; isolation: isolate; box-sizing: border-box; display: flex; align-items: center; justify-content: center;
+      height: 40px; margin: 0; padding: 0 16px; border: 0; border-radius: 20px; cursor: pointer; color: inherit;
+      font: 500 14px/40px Roboto, Arial, sans-serif; white-space: nowrap;
+      background: ${mode === "dark" ? "rgba(255,255,255,.1)" : "rgba(0,0,0,.05)"}; }
+    .${NEXT}Host:is(:hover, .hover) { background: ${mode === "dark" ? "rgba(255,255,255,.2)" : "rgba(0,0,0,.1)"}; }
+    /* Firefox's own ring, which YouTube leaves as it is. */
+    .${NEXT}Host.focus { outline: 1px auto; }
+    .${NEXT}IconButton { width: 40px; padding: 0; }
+    .${NEXT}Focused { padding: 0 14px; border: 2px solid; background: none; }
+    .${NEXT}Focused.${NEXT}IconButton { padding: 0; }
+    .${NEXT}Icon { width: 24px; height: 24px; line-height: 0; }
+    .${NEXT}IconLeading .${NEXT}Icon { margin-right: 6px; margin-left: -6px; }
+    yt-touch-feedback-shape, yt-touch-feedback-shape div { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+    .ytSpecTouchFeedbackShapeStroke { border: 1px solid; opacity: 0; }
+    .ytSpecTouchFeedbackShapeFill { background: currentColor; opacity: 0; }
+    .ytSpecTouchFeedbackShapeDown .ytSpecTouchFeedbackShapeFill { opacity: .1; }
+    .near b { position: absolute; left: 50%; translate: -50%; padding: 8px; border-radius: 4px; opacity: .9;
+      font: 400 12px/18px Roboto, Arial, sans-serif; color: #fff; background: #606060; }
+    .near .below { top: 56px; }
+    .near .above { bottom: 56px; }
+    .contribYtLightShapeHost { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; }
+    .contribYtLightShapeHost::before { content: ""; position: absolute; inset: 0; padding: .5px; border-radius: inherit;
+      background: linear-gradient(${mode === "dark" ? "rgba(255,255,255,.1)" : "rgba(0,0,0,.05)"}, transparent 75%);
+      mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0) border-box; }
+    .contribYtLightShapeHost::after { content: ""; position: absolute; inset: auto auto 50% 0; width: 100%; height: 100%;
+      background: rgba(255,255,255,${mode === "dark" ? ".05" : ".2"}); filter: blur(10px); }
+  </style><ytd-watch-metadata><div id="actions"><div id="top-level-buttons-computed">${near(SHARE)}</div>${near(SAVE)}${near(DOTS).replace("</span>", `${more}</span>`)}</div></ytd-watch-metadata>${script(site)}${script(logic)}${script(`
+    let byShortcut;
+    let copy = async () => {};
+    const wait = setTimeout;
+    // Copied and the messages stay for the picture.
+    globalThis.setTimeout = (run, ms, ...rest) => (ms >= 2000 ? 0 : wait(run, ms, ...rest));
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: () => copy() } });
+    globalThis.browser = {
+      storage: {
+        local: { get: async (d) => ({ ...d, buttonText: ${buttonText} }) }, onChanged: { addListener() {} },
+      },
+      runtime: { onMessage: { addListener: (listen) => (byShortcut = () => listen("copy-transcript")) } },
+    };
+    Object.assign(yttSite, {
+      isWatchPage: () => true,
+      readSegments: () => [{ time: "0:01", text: "hello" }],
+    });
+  `)}${script(content)}${script(`wait(() => {
+    const button = document.getElementById("ytt-copy-transcript");
+    ${act}
+  }, 100);`)}</html>`;
+}
+
+const loaded = [];
+function figure(name, page, className = "") {
+  const box = document.createElement("figure");
+  const caption = document.createElement("figcaption");
+  const frame = document.createElement("iframe");
+  caption.textContent = name;
+  frame.className = className;
+  frame.srcdoc = page;
+  loaded.push(new Promise((done) => frame.addEventListener("load", () => done(frame))));
+  box.append(caption, frame);
+  return { box, frame };
+}
+
+function group(section, title, className) {
+  const heading = document.createElement("h2");
+  heading.textContent = title;
+  const set = document.createElement("div");
+  set.className = `set ${className}`;
+  section.append(heading, set);
+  return set;
+}
+
+for (const mode of ["light", "dark"]) {
+  const section = document.createElement("section");
+  section.className = mode;
+  document.body.append(section);
+
+  const popups = group(section, `Popup, ${mode}`, "popup");
+  for (const state of POPUPS) {
+    const { box, frame } = figure(state.name, popupPage(state, mode));
+    popups.append(box);
+    frame.addEventListener("load", () => {
+      for (const [id, name] of Object.entries(state.classes || {})) {
+        frame.contentDocument.getElementById(id).classList.add(name);
+      }
+    });
+  }
+  for (const text of [false, true]) {
+    const title = `Transcript button, ${text ? "Button text on" : "default"}, ${mode}`;
+    const lit = group(section, `${title}, YouTube with its light`, "button");
+    for (const state of BUTTONS) {
+      lit.append(figure(state.name, buttonPage(state, mode, text, true), state.tall ? "tall" : "").box);
+    }
+    const flat = group(section, `${title}, YouTube without it`, "button");
+    for (const state of BUTTONS.filter(({ tall }) => !tall)) {
+      flat.append(figure(state.name, buttonPage(state, mode, text, false)).box);
+    }
+  }
+  const icons = group(section, `Icons at 16, 32, 48, 96 and 128, ${mode}`, "icons");
+  const add = (file, size) => {
+    const image = new Image(size, size);
+    image.src = `../${file}`;
+    icons.append(image);
+  };
+  for (const folder of ["youtube-tranquil", "tab-out-and-back"]) {
+    for (const size of [16, 32, 48, 96, 128]) add(`${folder}/icons/icon-${size}.png`, size);
+  }
+
+  // Firefox takes the next drawing on a screen with two dots to the pixel.
+  const bar = group(section, `Toolbar at 16 and extensions menu at 32, ${mode}`, "icons");
+  bar.innerHTML = `<img src="../youtube-tranquil/icons/icon-16.png" srcset="../youtube-tranquil/icons/icon-32.png 2x" width="16" height="16" alt="">
+    <img src="../youtube-tranquil/icons/icon-32.png" srcset="../youtube-tranquil/icons/icon-64.png 2x" width="32" height="32" alt="">`;
+}
+
+await Promise.all(loaded);
+setTimeout(() => (document.title = "Look: drawn"), 1000);
+</script>
+</body>
+</html>

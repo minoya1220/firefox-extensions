@@ -1,0 +1,46 @@
+{
+  "manifest_version": 3,
+  "name": "YouTube Tranquil",
+  "version": "1.0.0",
+  "description": "Original audio, hidden thumbnails, recommendations and Shorts, and transcript copying.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "youtube-tranquil@minoya1220",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": { "required": ["none"] }
+    }
+  },
+  "permissions": ["storage", "clipboardWrite"],
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "96": "icons/icon-96.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "YouTube Tranquil",
+    "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "64": "icons/icon-64.png" },
+    "default_popup": "popup.html"
+  },
+  "background": { "scripts": ["background.js"] },
+  "commands": {
+    "copy-transcript": {
+      "suggested_key": { "default": "Alt+Shift+T" },
+      "description": "Copy the transcript of the current video"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://www.youtube.com/*"],
+      "js": ["site.js", "logic.js", "page.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["*://www.youtube.com/*"],
+      "js": ["site.js", "logic.js", "content.js"],
+      "run_at": "document_start"
+    }
+  ]
+}
